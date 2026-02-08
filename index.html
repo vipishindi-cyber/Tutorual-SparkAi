@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus AI Builder</title>
+    <style>
+        :root {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f9fafb;
+            --border-color: #e5e7eb;
+            --text-main: #111827;
+            --text-muted: #6b7280;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --sidebar-width: 280px;
+            --chat-width: 400px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, system-ui, sans-serif; }
+
+        body {
+            background: var(--bg-primary);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* --- Sidebar --- */
+        aside {
+            width: var(--sidebar-width);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-secondary);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            font-weight: 700;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .history-item {
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: background 0.2s;
+        }
+
+        .history-item:hover { background: #f3f4f6; }
+        .history-item.active { background: #eff6ff; color: var(--accent); font-weight: 500; }
+
+        .sidebar-footer {
+            padding: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-primary { background: var(--accent); color: white; border: none; }
+        .btn-primary:hover { background: var(--accent-hover); }
+
+        /* --- Chat Panel --- */
+        .chat-container {
+            width: var(--chat-width);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+        }
+
+        #chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: var(--accent);
+            color: white;
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background: #f3f4f6;
+            color: var(--text-main);
+        }
+
+        /* Thinking Animation */
+        .thinking-box {
+            background: #f9fafb;
+            border: 1px dashed #d1d5db;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .thinking-step {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .spinner {
+            width: 12px;
+            height: 12px;
+            border: 2px solid #ddd;
+            border-top: 2px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .chat-input-area {
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        #user-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        #user-input:focus { border-color: var(--accent); }
+
+        /* --- Workspace --- */
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #f3f4f6;
+        }
+
+        .workspace-tabs {
+            background: white;
+            padding: 10px 20px 0;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            gap: 20px;
+        }
+
+        .tab {
+            padding: 10px 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab.active {
+            color: var(--accent);
+            border-bottom: 2px solid var(--accent);
+        }
+
+        .preview-area {
+            flex: 1;
+            padding: 20px;
+            position: relative;
+        }
+
+        #live-preview {
+            width: 100%;
+            height: 100%;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        #code-editor {
+            width: 100%;
+            height: 100%;
+            display: none;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            overflow: auto;
+            font-family: 'Courier New', Courier, monospace;
+            white-space: pre-wrap;
+            font-size: 14px;
+        }
+
+        /* --- Settings Modal --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background: white;
+            width: 500px;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+        }
+
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
+        .form-group input { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div class="sidebar-header">
+            <span>⚡ Nexus AI</span>
+        </div>
+        <div class="history-list" id="history-list">
+            </div>
+        <div class="sidebar-footer">
+            <button class="btn" style="margin-bottom: 10px;" onclick="createNewProject()">+ New Project</button>
+            <button class="btn" onclick="toggleSettings(true)">
+                ⚙️ API Settings
+            </button>
+        </div>
+    </aside>
+
+    <section class="chat-container">
+        <div id="chat-messages">
+            <div class="message ai">Hello! I'm your AI Web Builder. Tell me what kind of website you'd like to create today?</div>
+        </div>
+        <div id="thinking-indicator" class="padding: 0 20px"></div>
+        <div class="chat-input-area">
+            <textarea id="user-input" placeholder="e.g. Create a landing page for a SaaS product..." rows="3"></textarea>
+            <button class="btn btn-primary" style="margin-top: 10px;" onclick="handleSend()">Send Request</button>
+        </div>
+    </section>
+
+    <main class="workspace">
+        <div class="workspace-tabs">
+            <div class="tab active" onclick="switchTab('preview')">Preview</div>
+            <div class="tab" onclick="switchTab('code')">Code</div>
+            <div style="flex: 1"></div>
+            <div class="tab" style="color: var(--accent)" onclick="downloadProject()">Download .HTML</div>
+        </div>
+        <div class="preview-area">
+            <iframe id="live-preview"></iframe>
+            <div id="code-editor"></div>
+        </div>
+    </main>
+
+    <div class="modal-overlay" id="settings-modal">
+        <div class="modal">
+            <h3 style="margin-bottom: 20px;">API Configuration</h3>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 20px;">All data is saved locally in your browser.</p>
+            
+            <div class="form-group">
+                <label>API Endpoint URL</label>
+                <input type="text" id="api-url" placeholder="https://api.openai.com/v1/chat/completions">
+            </div>
+            <div class="form-group">
+                <label>API Key</label>
+                <input type="password" id="api-key" placeholder="sk-...">
+            </div>
+            <div class="form-group">
+                <label>Model Name</label>
+                <input type="text" id="api-model" placeholder="gpt-4o or claude-3-5-sonnet">
+            </div>
+            
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button class="btn btn-primary" style="flex: 1" onclick="saveSettings()">Save Settings</button>
+                <button class="btn" style="flex: 1" onclick="toggleSettings(false)">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        let state = {
+            projects: JSON.parse(localStorage.getItem('nexus_projects')) || [],
+            currentProjectId: null,
+            settings: JSON.parse(localStorage.getItem('nexus_settings')) || {
+                url: '',
+                key: '',
+                model: ''
+            }
+        };
+
+        // --- Core Functions ---
+
+        function init() {
+            renderHistory();
+            if (state.projects.length > 0) {
+                loadProject(state.projects[0].id);
+            }
+            // Check for API settings
+            if (!state.settings.key) {
+                setTimeout(() => toggleSettings(true), 500);
+            }
+        }
+
+        function toggleSettings(show) {
+            document.getElementById('settings-modal').style.display = show ? 'flex' : 'none';
+            if (show) {
+                document.getElementById('api-url').value = state.settings.url;
+                document.getElementById('api-key').value = state.settings.key;
+                document.getElementById('api-model').value = state.settings.model;
+            }
+        }
+
+        function saveSettings() {
+            state.settings = {
+                url: document.getElementById('api-url').value,
+                key: document.getElementById('api-key').value,
+                model: document.getElementById('api-model').value
+            };
+            localStorage.setItem('nexus_settings', JSON.stringify(state.settings));
+            alert('Settings saved!');
+            toggleSettings(false);
+        }
+
+        function createNewProject() {
+            const id = Date.now().toString();
+            const newProj = {
+                id,
+                title: "New Website",
+                chat: [],
+                code: "<html><body style='display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;'><h1>Your project will appear here</h1></body></html>"
+            };
+            state.projects.unshift(newProj);
+            state.currentProjectId = id;
+            saveState();
+            renderHistory();
+            loadProject(id);
+        }
+
+        function loadProject(id) {
+            state.currentProjectId = id;
+            const proj = state.projects.find(p => p.id === id);
+            
+            // Render Chat
+            const chatBox = document.getElementById('chat-messages');
+            chatBox.innerHTML = '';
+            proj.chat.forEach(msg => {
+                appendMessage(msg.role, msg.content);
+            });
+
+            // Render Preview
+            updatePreview(proj.code);
+            renderHistory();
+        }
+
+        function updatePreview(code) {
+            const iframe = document.getElementById('live-preview');
+            const editor = document.getElementById('code-editor');
+            iframe.srcdoc = code;
+            editor.textContent = code;
+        }
+
+        function switchTab(tab) {
+            const preview = document.getElementById('live-preview');
+            const editor = document.getElementById('code-editor');
+            const tabs = document.querySelectorAll('.tab');
+
+            tabs.forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+
+            if (tab === 'preview') {
+                preview.style.display = 'block';
+                editor.style.display = 'none';
+            } else {
+                preview.style.display = 'none';
+                editor.style.display = 'block';
+            }
+        }
+
+        // --- AI Integration ---
+
+        async function handleSend() {
+            const input = document.getElementById('user-input');
+            const prompt = input.value.trim();
+            if (!prompt) return;
+
+            if (!state.settings.key || !state.settings.url) {
+                alert("Please configure your API settings first.");
+                toggleSettings(true);
+                return;
+            }
+
+            if (!state.currentProjectId) createNewProject();
+
+            appendMessage('user', prompt);
+            input.value = '';
+            
+            const thinkingArea = document.getElementById('thinking-indicator');
+            thinkingArea.innerHTML = `
+                <div class="thinking-box">
+                    <div class="thinking-step"><div class="spinner"></div> Analyzing requirements...</div>
+                    <div id="step-2" class="thinking-step hidden">🎨 Architecting layout & styles...</div>
+                    <div id="step-3" class="thinking-step hidden">💻 Generating clean HTML5/CSS3...</div>
+                </div>
+            `;
+
+            setTimeout(() => document.getElementById('step-2').classList.remove('hidden'), 1000);
+            setTimeout(() => document.getElementById('step-3').classList.remove('hidden'), 2500);
+
+            try {
+                const response = await fetchAI(prompt);
+                const code = extractCode(response);
+                
+                thinkingArea.innerHTML = '';
+                appendMessage('ai', "I've updated your website based on your request. You can see the changes in the preview panel.");
+                
+                // Update Project State
+                const proj = state.projects.find(p => p.id === state.currentProjectId);
+                proj.chat.push({ role: 'user', content: prompt });
+                proj.chat.push({ role: 'ai', content: "Generated code update." });
+                proj.code = code;
+                proj.title = prompt.substring(0, 25) + "...";
+                
+                saveState();
+                updatePreview(code);
+                renderHistory();
+
+            } catch (error) {
+                thinkingArea.innerHTML = '';
+                appendMessage('ai', "Error: " + error.message);
+            }
+        }
+
+        async function fetchAI(userPrompt) {
+            const proj = state.projects.find(p => p.id === state.currentProjectId);
+            
+            const systemPrompt = `You are an expert web developer. 
+            Output ONLY a single complete HTML file including CSS and JS. 
+            Do not explain. Just provide the code block starting with <!DOCTYPE html>.`;
+
+            const response = await fetch(state.settings.url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${state.settings.key}`
+                },
+                body: JSON.stringify({
+                    model: state.settings.model,
+                    messages: [
+                        { role: "system", content: systemPrompt },
+                        { role: "user", content: `Context of existing code: ${proj.code}\n\nTask: ${userPrompt}` }
+                    ],
+                    temperature: 0.7
+                })
+            });
+
+            if (!response.ok) throw new Error('API request failed');
+            const data = await response.json();
+            return data.choices[0].message.content;
+        }
+
+        function extractCode(text) {
+            const regex = /<html[\s\S]*<\/html>/i;
+            const match = text.match(regex);
+            if (match) return match[0];
+            // Fallback: search for markdown blocks
+            const codeBlockRegex = /```html([\s\S]*?)```/;
+            const blockMatch = text.match(codeBlockRegex);
+            return blockMatch ? blockMatch[1] : text;
+        }
+
+        // --- Helpers ---
+
+        function appendMessage(role, content) {
+            const chatBox = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+            div.textContent = content;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            list.innerHTML = '';
+            state.projects.forEach(p => {
+                const item = document.createElement('div');
+                item.className = `history-item ${p.id === state.currentProjectId ? 'active' : ''}`;
+                item.innerHTML = `🌐 ${p.title}`;
+                item.onclick = () => loadProject(p.id);
+                list.appendChild(item);
+            });
+        }
+
+        function saveState() {
+            localStorage.setItem('nexus_projects', JSON.stringify(state.projects));
+        }
+
+        function downloadProject() {
+            const proj = state.projects.find(p => p.id === state.currentProjectId);
+            if (!proj) return;
+            const blob = new Blob([proj.code], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `nexus-project-${proj.id}.html`;
+            a.click();
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>
